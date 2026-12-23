@@ -87,12 +87,65 @@ def test_grid_to_world_and_world_to_grid_with_origin_and_negatives() -> None:
     assert abs(snapped.y - pt.y) <= cell_m * 0.5 + EPS
 
 
-def test_world_to_grid_half_away_from_zero_rounding() -> None:
+def test_grid_rounding_half_to_even_and_snap_consistency() -> None:
     origin = Point2D(x=0.0, y=0.0)
-    # Exact positive and negative half-grid values round away from zero
-    assert world_to_grid(Point2D(x=0.25, y=-0.25), origin, 0.5) == (1, -1)
-    assert world_to_grid(Point2D(x=0.75, y=-0.75), origin, 0.5) == (2, -2)
+    cell = 0.5
+
+    # Exact positive and negative half-grid values round to nearest even index
+    assert world_to_grid(Point2D(x=0.25, y=-0.25), origin, cell) == (0, 0)
+    assert world_to_grid(Point2D(x=0.75, y=-0.75), origin, cell) == (2, -2)
+    assert world_to_grid(Point2D(x=1.25, y=-1.25), origin, cell) == (2, -2)
+    assert world_to_grid(Point2D(x=1.75, y=-1.75), origin, cell) == (4, -4)
+
+    # snap_point() agrees exactly with grid_to_world(*world_to_grid(...))
+    for pt in (
+        Point2D(x=0.25, y=-0.25),
+        Point2D(x=0.75, y=-0.75),
+        Point2D(x=1.25, y=-1.25),
+        Point2D(x=1.75, y=-1.75),
+        Point2D(x=0.15, y=-0.15),
+    ):
+        step = 0.05 if abs(pt.x) == 0.15 else cell
+        gx, gy = world_to_grid(pt, origin, step)
+        assert snap_point(pt, grid_m=step) == grid_to_world(gx, gy, origin, step)
+
+    # Values immediately below and above half-grid boundaries (positive and negative)
+    delta = 1e-9
+    assert world_to_grid(Point2D(x=0.25 - delta, y=0.25 + delta), origin, cell) == (0, 1)
+    assert world_to_grid(Point2D(x=0.75 - delta, y=0.75 + delta), origin, cell) == (1, 2)
+    assert world_to_grid(Point2D(x=-0.25 + delta, y=-0.25 - delta), origin, cell) == (0, -1)
+    assert world_to_grid(Point2D(x=-0.75 + delta, y=-0.75 - delta), origin, cell) == (-1, -2)
+
+    # Exact decimal case avoiding binary float drift (0.15 / 0.05 == 3)
     assert world_to_grid(Point2D(x=0.15, y=-0.15), origin, 0.05) == (3, -3)
+    assert snap_point(Point2D(x=0.15, y=-0.15), grid_m=0.05) == Point2D(x=0.15, y=-0.15)
+    assert grid_to_world(3, -3, origin, 0.05) == Point2D(x=0.15, y=-0.15)
+
+    # Non-zero origin with exact half-grid offset
+    shifted_origin = Point2D(x=1.0, y=-2.0)
+    assert world_to_grid(Point2D(x=1.25, y=-1.75), shifted_origin, cell) == (0, 0)
+    assert world_to_grid(Point2D(x=1.75, y=-2.75), shifted_origin, cell) == (2, -2)
+    assert grid_to_world(2, -2, shifted_origin, cell) == Point2D(x=2.0, y=-3.0)
+
+    # Deterministic repeated calls
+    assert world_to_grid(Point2D(x=0.75, y=-0.75), origin, cell) == world_to_grid(
+        Point2D(x=0.75, y=-0.75), origin, cell
+    )
+    assert snap_point(Point2D(x=0.75, y=-0.75), grid_m=cell) == snap_point(
+        Point2D(x=0.75, y=-0.75), grid_m=cell
+    )
+
+
+def test_split_rect_half_grid_uses_round_half_to_even() -> None:
+    rect = Rect(min_x=0.0, min_y=0.0, max_x=4.0, max_y=4.0)
+    # 0.75 / 0.5 == 1.5 -> 2 -> 1.0 (even grid index)
+    left, right = split_rect_vertical(rect, 0.75, grid_m=0.5)
+    assert left.max_x == 1.0
+    assert right.min_x == 1.0
+    # 1.25 / 0.5 == 2.5 -> 2 -> 1.0 (even grid index)
+    bottom, top = split_rect_horizontal(rect, 1.25, grid_m=0.5)
+    assert bottom.max_y == 1.0
+    assert top.min_y == 1.0
 
 
 def test_grid_operations_reject_invalid_args() -> None:

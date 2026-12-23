@@ -4,17 +4,19 @@ All stored coordinates and dimensions are in metres (origin bottom-left, x east,
 y north). Conversions to/from feet occur only at input/UI boundaries.
 
 Rounding semantics:
-- ``snap_point`` delegates to ``planova.validation.geometry.snap_to_grid``,
-  which uses Python's ``round()`` (round-half-to-even / banker's rounding) and
-  rounds the result to 6 decimal places to remove binary float noise.
-- ``world_to_grid`` uses exact ``Decimal`` arithmetic with ``ROUND_HALF_UP``
-  (symmetric round-half-away-from-zero: ``+0.5 -> +1``, ``-0.5 -> -1``).
+- All grid utilities in this module (``snap_point``, ``world_to_grid``,
+  ``grid_to_world``, ``split_rect_vertical``, ``split_rect_horizontal``) use
+  exact ``Decimal`` arithmetic with ``ROUND_HALF_EVEN`` (round-half-to-even /
+  banker's rounding) to avoid binary floating-point drift on half-grid values
+  such as ``0.15 / 0.05`` or ``0.25 / 0.5``.
+- Exact half-grid examples (cell ``0.5``): ``0.25 -> 0``, ``0.75 -> 2``,
+  ``-0.25 -> 0``, ``-0.75 -> -2``.
 """
 
 from __future__ import annotations
 
 import math
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_EVEN
 from typing import Sequence
 
 from shapely.geometry import box
@@ -27,7 +29,6 @@ from planova.validation.geometry import (
     polygon_to_shapely,
     polygons_overlap,
     signed_area,
-    snap_to_grid,
 )
 
 METRES_PER_FOOT: float = 0.3048
@@ -82,13 +83,32 @@ def m_to_ft(metres: float) -> float:
 # --- Grid operations ---
 
 
+def _round_half_to_even(value: float, origin: float, cell_m: float) -> int:
+    """Compute integer grid index using exact Decimal ROUND_HALF_EVEN."""
+    offset = Decimal(str(value)) - Decimal(str(origin))
+    quotient = offset / Decimal(str(cell_m))
+    return int(quotient.quantize(Decimal("1"), rounding=ROUND_HALF_EVEN))
+
+
+def _grid_index_to_world_coord(index: int, origin: float, cell_m: float) -> float:
+    """Convert an integer grid index to an exact Decimal-derived float coordinate."""
+    coord = float(Decimal(str(origin)) + Decimal(index) * Decimal(str(cell_m)))
+    return 0.0 if coord == 0.0 else coord
+
+
+def _snap_scalar(value: float, grid_m: float) -> float:
+    """Snap a scalar coordinate using exact Decimal ROUND_HALF_EVEN."""
+    index = _round_half_to_even(value, 0.0, grid_m)
+    return _grid_index_to_world_coord(index, 0.0, grid_m)
+
+
 def snap_point(point: Point2D, grid_m: float = DEFAULT_GRID_M) -> Point2D:
-    """Snap a Point2D to the nearest grid multiple using ``snap_to_grid`` rounding."""
+    """Snap a Point2D to the nearest grid multiple using exact Decimal ROUND_HALF_EVEN."""
     _require_valid_point(point)
     step = _require_positive_step(grid_m, "grid_m")
     return Point2D(
-        x=snap_to_grid(point.x, step),
-        y=snap_to_grid(point.y, step),
+        x=_snap_scalar(point.x, step),
+        y=_snap_scalar(point.y, step),
     )
 
 
@@ -101,30 +121,23 @@ def grid_to_world(gx: int, gy: int, origin: Point2D, cell_m: float) -> Point2D:
     _require_valid_point(origin, "origin")
     step = _require_positive_step(cell_m, "cell_m")
     return Point2D(
-        x=round(origin.x + gx * step, 6),
-        y=round(origin.y + gy * step, 6),
+        x=_grid_index_to_world_coord(gx, origin.x, step),
+        y=_grid_index_to_world_coord(gy, origin.y, step),
     )
-
-
-def _round_half_away_from_zero(value: float, origin: float, cell_m: float) -> int:
-    """Compute integer grid index using exact Decimal ROUND_HALF_UP (half away from zero)."""
-    offset = Decimal(str(value)) - Decimal(str(origin))
-    quotient = offset / Decimal(str(cell_m))
-    return int(quotient.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def world_to_grid(point: Point2D, origin: Point2D, cell_m: float) -> tuple[int, int]:
     """Convert world coordinates in metres to integer grid indices.
 
-    Uses exact ``Decimal`` ``ROUND_HALF_UP`` (symmetric round-half-away-from-zero)
-    so ``+0.5`` rounds to ``+1`` and ``-0.5`` rounds to ``-1`` deterministically.
+    Uses exact ``Decimal`` ``ROUND_HALF_EVEN`` (round-half-to-even / banker's
+    rounding) to match ``snap_point`` and avoid binary floating-point drift.
     """
     _require_valid_point(point)
     _require_valid_point(origin, "origin")
     step = _require_positive_step(cell_m, "cell_m")
     return (
-        _round_half_away_from_zero(point.x, origin.x, step),
-        _round_half_away_from_zero(point.y, origin.y, step),
+        _round_half_to_even(point.x, origin.x, step),
+        _round_half_to_even(point.y, origin.y, step),
     )
 
 
@@ -229,7 +242,7 @@ def split_rect_vertical(
         raise ValueError(
             f"split_x ({raw_x}) must lie strictly inside ({rect.min_x}, {rect.max_x})."
         )
-    cut_x = snap_to_grid(raw_x, _require_positive_step(grid_m, "grid_m")) if grid_m is not None else raw_x
+    cut_x = _snap_scalar(raw_x, _require_positive_step(grid_m, "grid_m")) if grid_m is not None else raw_x
     if cut_x <= rect.min_x + EPS or cut_x >= rect.max_x - EPS:
         raise ValueError(
             f"Snapped split_x ({cut_x}) collapses onto rect boundary ({rect.min_x}, {rect.max_x})."
@@ -252,7 +265,7 @@ def split_rect_horizontal(
         raise ValueError(
             f"split_y ({raw_y}) must lie strictly inside ({rect.min_y}, {rect.max_y})."
         )
-    cut_y = snap_to_grid(raw_y, _require_positive_step(grid_m, "grid_m")) if grid_m is not None else raw_y
+    cut_y = _snap_scalar(raw_y, _require_positive_step(grid_m, "grid_m")) if grid_m is not None else raw_y
     if cut_y <= rect.min_y + EPS or cut_y >= rect.max_y - EPS:
         raise ValueError(
             f"Snapped split_y ({cut_y}) collapses onto rect boundary ({rect.min_y}, {rect.max_y})."
