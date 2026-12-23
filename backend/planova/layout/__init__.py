@@ -18,6 +18,14 @@ from planova.layout.geometry import (
     split_rect_vertical,
     world_to_grid,
 )
+from planova.layout.openings import (
+    DEFAULT_EDGE_MARGIN_M,
+    DEFAULT_OPENING_GAP_M,
+    attach_opening_to_wall,
+    available_wall_intervals,
+    place_door_on_wall,
+    place_window_on_wall,
+)
 from planova.layout.walls import (
     DEFAULT_EXT_WALL_THICKNESS_M,
     DEFAULT_INT_WALL_THICKNESS_M,
@@ -27,11 +35,15 @@ from planova.layout.walls import (
 )
 
 __all__ = [
+    "DEFAULT_EDGE_MARGIN_M",
     "DEFAULT_EXT_WALL_THICKNESS_M",
     "DEFAULT_GRID_M",
     "DEFAULT_INT_WALL_THICKNESS_M",
+    "DEFAULT_OPENING_GAP_M",
     "METRES_PER_FOOT",
     "WallTopologyError",
+    "attach_opening_to_wall",
+    "available_wall_intervals",
     "extract_atomic_walls",
     "ft_to_m",
     "grid_to_world",
@@ -39,6 +51,8 @@ __all__ = [
     "m_to_ft",
     "make_rect_polygon",
     "normalize_segment",
+    "place_door_on_wall",
+    "place_window_on_wall",
     "polygon_to_rect",
     "rect_area_m2",
     "rect_dimensions",
