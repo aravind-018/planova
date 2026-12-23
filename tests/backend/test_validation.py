@@ -10,6 +10,14 @@ SCHEMA.md rule -> test mapping:
 - Rule 7 (every room has a door & reachable from entrance): test_rule_7_no_door_and_unreachable_room
 - Rule 8 (furniture inside room, no collision, no door blocking): test_rule_8_furniture_issues
 - Rule 9 (stairs connect valid floors, staircase rooms & footprints): test_rule_9_stair_issues
+
+Known limitations documented here (not changed by test-only follow-up):
+- ``door.opens_into_room_id`` checks membership in ``wall.room_ids`` rather than
+  verifying the door segment physically touches that room.
+- Unsplit-wall T-junction door reachability: on an unsplit multi-room wall, a
+  door spanning a T-junction corner on the same side of the wall can touch two
+  adjacent rooms parallel to their shared edge and falsely mark them connected
+  in ``check_reachability()``.
 """
 
 from __future__ import annotations
@@ -48,6 +56,7 @@ from planova.validation import (
     validate_building,
     validate_building_dict,
 )
+from planova.validation.invariants import run_building_invariants
 from planova.validation.geometry import (
     DEFAULT_DOOR_CLEARANCE_M,
     DEFAULT_EPS,
@@ -515,4 +524,288 @@ def test_malformed_entities_do_not_crash_validation() -> None:
         w.code == IssueCode.STAIR_RISE_MISMATCH and "stair_self" in w.entity_ids
         for w in report.warnings
     )
+
+
+# --- Consistency, parity, warning isolation, and rule-specific regression tests ---
+
+
+def _build_unsplit_three_room_wall_dict() -> dict[str, Any]:
+    """Return a valid building with an unsplit wall touching 3 rooms."""
+    return {
+        "id": "bld_unsplit_3room",
+        "name": "Unsplit Three-Room Wall Test",
+        "schema_version": "0.1.0",
+        "units": "metres",
+        "plot": {
+            "width_m": 10.0,
+            "length_m": 10.0,
+            "setbacks_m": {"front": 1.0, "back": 1.0, "left": 1.0, "right": 1.0},
+        },
+        "materials": [],
+        "roof": None,
+        "style": "modern",
+        "metadata": {},
+        "floors": [
+            {
+                "id": "floor_00",
+                "level": 0,
+                "elevation_m": 0.0,
+                "height_m": 3.0,
+                "rooms": [
+                    {
+                        "id": "room_001",
+                        "type": "living",
+                        "name": "Living",
+                        "polygon": [
+                            {"x": 1.0, "y": 1.0},
+                            {"x": 9.0, "y": 1.0},
+                            {"x": 9.0, "y": 5.0},
+                            {"x": 1.0, "y": 5.0},
+                        ],
+                        "wall_ids": ["wall_s", "wall_e1", "wall_mid", "wall_w1"],
+                        "furniture": [],
+                        "lights": [],
+                    },
+                    {
+                        "id": "room_002",
+                        "type": "bedroom",
+                        "name": "Bedroom",
+                        "polygon": [
+                            {"x": 1.0, "y": 5.0},
+                            {"x": 5.0, "y": 5.0},
+                            {"x": 5.0, "y": 9.0},
+                            {"x": 1.0, "y": 9.0},
+                        ],
+                        "wall_ids": ["wall_mid", "wall_div", "wall_n1", "wall_w2"],
+                        "furniture": [],
+                        "lights": [],
+                    },
+                    {
+                        "id": "room_003",
+                        "type": "kitchen",
+                        "name": "Kitchen",
+                        "polygon": [
+                            {"x": 5.0, "y": 5.0},
+                            {"x": 9.0, "y": 5.0},
+                            {"x": 9.0, "y": 9.0},
+                            {"x": 5.0, "y": 9.0},
+                        ],
+                        "wall_ids": ["wall_mid", "wall_e2", "wall_n2", "wall_div"],
+                        "furniture": [
+                            {
+                                "id": "furn_counter",
+                                "catalog_id": "counter",
+                                "room_id": "room_003",
+                                "position": {"x": 5.6, "y": 5.5},
+                                "elevation_m": 0.0,
+                                "rotation_deg": 0,
+                                "size_m": {"width_m": 0.8, "depth_m": 0.6, "height_m": 0.9},
+                                "material_overrides": None,
+                            }
+                        ],
+                        "lights": [],
+                    },
+                ],
+                "walls": [
+                    {"id": "wall_s", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 9.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": ["door_001"]},
+                    {"id": "wall_e1", "start": {"x": 9.0, "y": 1.0}, "end": {"x": 9.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": []},
+                    {"id": "wall_e2", "start": {"x": 9.0, "y": 5.0}, "end": {"x": 9.0, "y": 9.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+                    {"id": "wall_n2", "start": {"x": 5.0, "y": 9.0}, "end": {"x": 9.0, "y": 9.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+                    {"id": "wall_n1", "start": {"x": 1.0, "y": 9.0}, "end": {"x": 5.0, "y": 9.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+                    {"id": "wall_w2", "start": {"x": 1.0, "y": 5.0}, "end": {"x": 1.0, "y": 9.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+                    {"id": "wall_w1", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 1.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": []},
+                    {"id": "wall_mid", "start": {"x": 1.0, "y": 5.0}, "end": {"x": 9.0, "y": 5.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_001", "room_002", "room_003"], "opening_ids": ["door_002", "door_003"]},
+                    {"id": "wall_div", "start": {"x": 5.0, "y": 5.0}, "end": {"x": 5.0, "y": 9.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_002", "room_003"], "opening_ids": []},
+                ],
+                "doors": [
+                    {"id": "door_001", "wall_id": "wall_s", "offset_m": 4.0, "width_m": 1.0, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_001"},
+                    {"id": "door_002", "wall_id": "wall_mid", "offset_m": 2.0, "width_m": 0.9, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_002"},
+                    {"id": "door_003", "wall_id": "wall_mid", "offset_m": 6.0, "width_m": 0.9, "height_m": 2.1, "swing": "right", "opens_into_room_id": "room_003"},
+                ],
+                "windows": [],
+                "stairs": [],
+            }
+        ],
+    }
+
+
+def test_unsplit_three_room_wall_reachability_and_opens_into_consistency() -> None:
+    """Verify 3-room unsplit-wall reachability parity and preserved opens_into_room_id behavior.
+
+    Both ``Building.model_validate()`` and ``validate_building()`` accept a
+    valid 3-room unsplit wall whose doors physically connect the intended rooms,
+    and both preserve the existing ``opens_into_room_id`` check (membership in
+    ``wall.room_ids`` rather than door-segment touch).
+
+    Note: ``furn_counter`` in ``room_003`` sits outside ``door_002``'s x-range
+    (``[2.55, 3.45]``), so this test does NOT exercise a phantom furniture-
+    clearance overlap case between disjoint rectangular rooms.
+    """
+    raw = _build_unsplit_three_room_wall_dict()
+    bld = Building.model_validate(raw)
+    report = validate_building(bld)
+    assert report.is_valid is True
+    assert report.errors == []
+
+    # Preserved opens_into_room_id behavior: room_003 is on wall_mid.room_ids
+    # even though door_002's segment physically touches room_001 and room_002 only.
+    raw_preserved = json.loads(json.dumps(raw))
+    raw_preserved["floors"][0]["doors"][1]["opens_into_room_id"] = "room_003"
+    bld_preserved = Building.model_validate(raw_preserved)
+    assert validate_building(bld_preserved).is_valid is True
+
+
+def test_run_building_invariants_fail_fast_skips_warnings_and_stops_at_first_error() -> None:
+    """fail_fast=True must skip preceding warnings and stop at the first ERROR."""
+    raw = _load_fixture("two_storey_house.json")
+    raw["floors"][1]["elevation_m"] = 0.0  # Preceding warning: FLOOR_ORDER
+    raw["floors"][0]["stairs"][0]["rise_m"] = 2.5  # Warning: STAIR_RISE_MISMATCH
+    raw["floors"][0]["walls"][1]["kind"] = "interior"  # Warning: WALL_KIND_MISMATCH
+    raw["floors"][0]["rooms"][0]["lights"].append(
+        {
+            "id": "light_warn",
+            "type": "ceiling",
+            "position": {"x": 9.8, "y": 9.8},
+            "intensity": 1.0,
+            "colour": "#FFFFFF",
+        }
+    )  # Warning: LIGHT_OUTSIDE_ROOM
+
+    bld = Building.model_validate(raw)
+    # Inject multiple errors after the FLOOR_ORDER warning.
+    bld.floors[0].windows[0] = bld.floors[0].windows[0].model_copy(update={"id": "door_001"})
+    bld.floors[0].doors[0] = bld.floors[0].doors[0].model_copy(update={"offset_m": 9.0})
+
+    fast_issues = run_building_invariants(bld, fail_fast=True)
+    assert len(fast_issues) == 1
+    assert fast_issues[0].severity == Severity.ERROR
+    assert fast_issues[0].code == IssueCode.DUPLICATE_ID
+
+    full_issues = run_building_invariants(bld, fail_fast=False)
+    full_warning_codes = {i.code for i in full_issues if i.severity == Severity.WARNING}
+    full_error_codes = {i.code for i in full_issues if i.severity == Severity.ERROR}
+    assert full_warning_codes == {
+        IssueCode.FLOOR_ORDER,
+        IssueCode.STAIR_RISE_MISMATCH,
+        IssueCode.LIGHT_OUTSIDE_ROOM,
+        IssueCode.WALL_KIND_MISMATCH,
+    }
+    assert {
+        IssueCode.DUPLICATE_ID,
+        IssueCode.OPENING_OFF_WALL,
+        IssueCode.NO_ENTRANCE,
+    }.issubset(full_error_codes)
+
+
+def test_all_four_warnings_isolated_from_model_validate() -> None:
+    """All four warning categories must appear in ValidationReport and never reject model_validate()."""
+    raw = _load_fixture("two_storey_house.json")
+    raw["floors"][1]["elevation_m"] = 0.0  # FLOOR_ORDER warning (not > floor_00)
+    raw["floors"][0]["stairs"][0]["rise_m"] = 2.5  # STAIR_RISE_MISMATCH warning
+    raw["floors"][0]["rooms"][0]["lights"].append(
+        {
+            "id": "light_warn",
+            "type": "ceiling",
+            "position": {"x": 9.8, "y": 9.8},
+            "intensity": 1.0,
+            "colour": "#FFFFFF",
+        }
+    )  # LIGHT_OUTSIDE_ROOM warning
+    raw["floors"][0]["walls"][1]["kind"] = "interior"  # WALL_KIND_MISMATCH warning
+
+    bld = Building.model_validate(raw)
+    report = validate_building(bld)
+    assert report.is_valid is True
+    assert report.errors == []
+    codes = {w.code for w in report.warnings}
+    assert codes == {
+        IssueCode.FLOOR_ORDER,
+        IssueCode.STAIR_RISE_MISMATCH,
+        IssueCode.LIGHT_OUTSIDE_ROOM,
+        IssueCode.WALL_KIND_MISMATCH,
+    }
+
+
+def test_floor_order_level_validation() -> None:
+    bld = _load_building("two_storey_house.json")
+    bld_no_zero = bld.model_copy(
+        update={
+            "floors": [
+                bld.floors[0].model_copy(update={"level": 1}),
+                bld.floors[1].model_copy(update={"level": 2}),
+            ]
+        }
+    )
+    assert any(i.code == IssueCode.FLOOR_ORDER for i in validate_building(bld_no_zero).errors)
+
+    bld_unsorted = bld.model_copy(update={"floors": [bld.floors[1], bld.floors[0]]})
+    assert any(i.code == IssueCode.FLOOR_ORDER for i in validate_building(bld_unsorted).errors)
+
+    bld_dup = bld.model_copy(
+        update={
+            "floors": [
+                bld.floors[0],
+                bld.floors[1].model_copy(update={"level": 0}),
+            ]
+        }
+    )
+    assert any(i.code == IssueCode.FLOOR_ORDER for i in validate_building(bld_dup).errors)
+
+
+def test_no_entrance_error() -> None:
+    bld = _load_building("1bhk_single_floor.json")
+    bld.floors[0].doors = [d for d in bld.floors[0].doors if d.id != "door_001"]
+    for wall in bld.floors[0].walls:
+        if wall.id == "wall_001":
+            wall.opening_ids = []
+    report = validate_building(bld)
+    assert any(i.code == IssueCode.NO_ENTRANCE for i in report.errors)
+
+
+def test_opening_height_errors() -> None:
+    bld = _load_building("1bhk_single_floor.json")
+    bld.floors[0].doors[0] = bld.floors[0].doors[0].model_copy(update={"height_m": 3.5})
+    bld.floors[0].windows[0] = bld.floors[0].windows[0].model_copy(
+        update={"sill_height_m": 2.0, "height_m": 1.5}
+    )
+    report = validate_building(bld)
+    height_errors = [i for i in report.errors if i.code == IssueCode.OPENING_HEIGHT]
+    assert len(height_errors) == 2
+    assert any("door_001" in i.entity_ids for i in height_errors)
+    assert any("win_001" in i.entity_ids for i in height_errors)
+
+
+def test_stair_from_floor_mismatch_error() -> None:
+    bld = _load_building("two_storey_house.json")
+    bld.floors[0].stairs[0] = bld.floors[0].stairs[0].model_copy(
+        update={"from_floor_id": "floor_99"}
+    )
+    report = validate_building(bld)
+    assert any(
+        i.code == IssueCode.STAIR_INVALID and "from_floor_id" in i.message
+        for i in report.errors
+    )
+
+
+def test_door_opens_into_room_ref_mismatch() -> None:
+    bld = _load_building("1bhk_single_floor.json")
+    bld.floors[0].doors[0] = bld.floors[0].doors[0].model_copy(
+        update={"opens_into_room_id": "room_004"}
+    )
+    report = validate_building(bld)
+    assert any(
+        i.code == IssueCode.REF_MISMATCH and "opens_into_room_id" in i.message
+        for i in report.errors
+    )
+
+
+def test_room_no_door_when_only_door_is_off_wall() -> None:
+    bld = _load_building("1bhk_single_floor.json")
+    # door_004 is room_004's only door; moving it off wall_013 must report ROOM_NO_DOOR.
+    bld.floors[0].doors[3] = bld.floors[0].doors[3].model_copy(update={"offset_m": 9.0})
+    report = validate_building(bld)
+    codes_by_entity = {(i.code, i.entity_ids[0]) for i in report.errors if i.entity_ids}
+    assert (IssueCode.OPENING_OFF_WALL, "door_004") in codes_by_entity
+    assert (IssueCode.ROOM_NO_DOOR, "room_004") in codes_by_entity
+
 
