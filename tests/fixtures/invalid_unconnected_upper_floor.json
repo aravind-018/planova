@@ -1,0 +1,138 @@
+{
+  "id": "bld_invalid_unconnected_floor",
+  "name": "Invalid Unconnected Upper Floor",
+  "schema_version": "0.1.0",
+  "units": "metres",
+  "plot": {
+    "width_m": 10.0,
+    "length_m": 12.0,
+    "setbacks_m": {
+      "front": 1.0,
+      "back": 1.0,
+      "left": 1.0,
+      "right": 1.0
+    }
+  },
+  "materials": [],
+  "roof": null,
+  "style": "traditional",
+  "metadata": {
+    "fixture": true,
+    "expected_error": "Unreachable rooms"
+  },
+  "floors": [
+    {
+      "id": "floor_00",
+      "level": 0,
+      "elevation_m": 0.0,
+      "height_m": 3.0,
+      "rooms": [
+        {
+          "id": "room_001",
+          "type": "living",
+          "name": "Living Room",
+          "polygon": [
+            {"x": 1.0, "y": 1.0},
+            {"x": 5.0, "y": 1.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 1.0, "y": 6.0}
+          ],
+          "wall_ids": ["wall_001", "wall_002", "wall_003", "wall_004"],
+          "floor_material_id": null,
+          "wall_material_id": null,
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_002",
+          "type": "staircase",
+          "name": "Ground Staircase",
+          "polygon": [
+            {"x": 1.0, "y": 6.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 5.0, "y": 11.0},
+            {"x": 1.0, "y": 11.0}
+          ],
+          "wall_ids": ["wall_004", "wall_005", "wall_006", "wall_007"],
+          "floor_material_id": null,
+          "wall_material_id": null,
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        }
+      ],
+      "walls": [
+        {"id": "wall_001", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 5.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": ["door_001"]},
+        {"id": "wall_002", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 1.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": []},
+        {"id": "wall_003", "start": {"x": 5.0, "y": 1.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": []},
+        {"id": "wall_004", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_001", "room_002"], "opening_ids": ["door_002"]},
+        {"id": "wall_005", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 1.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+        {"id": "wall_006", "start": {"x": 1.0, "y": 11.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+        {"id": "wall_007", "start": {"x": 5.0, "y": 6.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []}
+      ],
+      "doors": [
+        {"id": "door_001", "wall_id": "wall_001", "offset_m": 2.0, "width_m": 1.0, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_001"},
+        {"id": "door_002", "wall_id": "wall_004", "offset_m": 2.0, "width_m": 0.9, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_002"}
+      ],
+      "windows": [],
+      "stairs": []
+    },
+    {
+      "id": "floor_01",
+      "level": 1,
+      "elevation_m": 3.0,
+      "height_m": 3.0,
+      "rooms": [
+        {
+          "id": "room_003",
+          "type": "bedroom",
+          "name": "Upper Bedroom",
+          "polygon": [
+            {"x": 1.0, "y": 1.0},
+            {"x": 5.0, "y": 1.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 1.0, "y": 6.0}
+          ],
+          "wall_ids": ["wall_101", "wall_102", "wall_103", "wall_104"],
+          "floor_material_id": null,
+          "wall_material_id": null,
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_004",
+          "type": "staircase",
+          "name": "Upper Staircase",
+          "polygon": [
+            {"x": 1.0, "y": 6.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 5.0, "y": 11.0},
+            {"x": 1.0, "y": 11.0}
+          ],
+          "wall_ids": ["wall_104", "wall_105", "wall_106", "wall_107"],
+          "floor_material_id": null,
+          "wall_material_id": null,
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        }
+      ],
+      "walls": [
+        {"id": "wall_101", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 5.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+        {"id": "wall_102", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 1.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+        {"id": "wall_103", "start": {"x": 5.0, "y": 1.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+        {"id": "wall_104", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_003", "room_004"], "opening_ids": ["door_101"]},
+        {"id": "wall_105", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 1.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_004"], "opening_ids": []},
+        {"id": "wall_106", "start": {"x": 1.0, "y": 11.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_004"], "opening_ids": []},
+        {"id": "wall_107", "start": {"x": 5.0, "y": 6.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_004"], "opening_ids": []}
+      ],
+      "doors": [
+        {"id": "door_101", "wall_id": "wall_104", "offset_m": 2.0, "width_m": 0.9, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_003"}
+      ],
+      "windows": [],
+      "stairs": []
+    }
+  ]
+}

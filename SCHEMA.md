@@ -28,7 +28,7 @@ Each item in `rooms`:
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `type` | enum | bedroom, bathroom, kitchen, living, dining, study, pooja, balcony, store, utility, garage, other |
+| `type` | enum | bedroom, bathroom, kitchen, living, dining, hall, staircase, study, pooja, balcony, store, utility, garage, other |
 | `count` | integer | How many of this type. |
 | `floor` | integer or null | Preferred floor, if stated. |
 | `preferred_area_m2` | number or null | Preferred size, if stated. |
@@ -134,6 +134,7 @@ Example intent: "3 bedrooms, 2 bathrooms, living room, kitchen" becomes a `rooms
 | `rotation_deg` | number | 0, 90, 180 or 270. |
 | `width_m`, `run_m` | number | Footprint size. |
 | `from_floor_id`, `to_floor_id` | string | Floors the stair connects. |
+| `stair_room_ids` | list of string | One `staircase` room ID per connected floor (`[from_room_id, to_room_id]`). |
 | `rise_m` | number | Total height climbed. |
 
 ### `Roof`
@@ -184,7 +185,7 @@ Each light has `id`, `type` (ceiling, lamp, spot), `position`, `intensity` and `
 6. Openings on the same wall do not overlap.
 7. Every room has at least one door, and every room is reachable from the entrance.
 8. Furniture lies inside its room and does not collide with other furniture or block doors.
-9. Stairs connect two existing floors, and the stair footprint exists on both floors.
+9. Stairs connect two existing floors, reference one `staircase` room ID per connected floor in `stair_room_ids`, and the stair footprint lies inside its staircase room on both floors.
 10. Derived values (area, wall lists, bounding boxes) are recomputed from the geometry, not edited by hand.
 
 ## Notes for fixtures

@@ -1,0 +1,266 @@
+{
+  "id": "bld_2storey_001",
+  "name": "Two Storey House",
+  "schema_version": "0.1.0",
+  "units": "metres",
+  "plot": {
+    "width_m": 10.0,
+    "length_m": 12.0,
+    "setbacks_m": {
+      "front": 1.0,
+      "back": 1.0,
+      "left": 1.0,
+      "right": 1.0
+    }
+  },
+  "materials": [
+    {
+      "id": "mat_wall",
+      "name": "Painted Wall",
+      "kind": "wall",
+      "colour": "#F7F4EE",
+      "texture": null
+    },
+    {
+      "id": "mat_floor",
+      "name": "Wooden Tile",
+      "kind": "floor",
+      "colour": "#C9B093",
+      "texture": null
+    },
+    {
+      "id": "mat_roof",
+      "name": "Clay Tile Roof",
+      "kind": "roof",
+      "colour": "#8C4A32",
+      "texture": null
+    }
+  ],
+  "roof": {
+    "type": "gable",
+    "pitch_deg": 25.0,
+    "overhang_m": 0.5,
+    "material_id": "mat_roof"
+  },
+  "style": "traditional",
+  "metadata": {
+    "fixture": true,
+    "description": "Valid two-storey house connected by a straight staircase"
+  },
+  "floors": [
+    {
+      "id": "floor_00",
+      "level": 0,
+      "elevation_m": 0.0,
+      "height_m": 3.0,
+      "rooms": [
+        {
+          "id": "room_001",
+          "type": "living",
+          "name": "Living Room",
+          "polygon": [
+            {"x": 1.0, "y": 1.0},
+            {"x": 5.0, "y": 1.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 1.0, "y": 6.0}
+          ],
+          "wall_ids": ["wall_001", "wall_002", "wall_003", "wall_004"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_002",
+          "type": "kitchen",
+          "name": "Kitchen",
+          "polygon": [
+            {"x": 5.0, "y": 1.0},
+            {"x": 9.0, "y": 1.0},
+            {"x": 9.0, "y": 6.0},
+            {"x": 5.0, "y": 6.0}
+          ],
+          "wall_ids": ["wall_003", "wall_005", "wall_006", "wall_007"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_003",
+          "type": "staircase",
+          "name": "Ground Staircase",
+          "polygon": [
+            {"x": 1.0, "y": 6.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 5.0, "y": 11.0},
+            {"x": 1.0, "y": 11.0}
+          ],
+          "wall_ids": ["wall_004", "wall_008", "wall_009", "wall_010"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_004",
+          "type": "bathroom",
+          "name": "Ground Bathroom",
+          "polygon": [
+            {"x": 5.0, "y": 6.0},
+            {"x": 9.0, "y": 6.0},
+            {"x": 9.0, "y": 11.0},
+            {"x": 5.0, "y": 11.0}
+          ],
+          "wall_ids": ["wall_007", "wall_010", "wall_011", "wall_012"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        }
+      ],
+      "walls": [
+        {"id": "wall_001", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 5.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": ["door_001"]},
+        {"id": "wall_002", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 1.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": ["win_001"]},
+        {"id": "wall_003", "start": {"x": 5.0, "y": 1.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_001", "room_002"], "opening_ids": ["door_002"]},
+        {"id": "wall_004", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_001", "room_003"], "opening_ids": ["door_003"]},
+        {"id": "wall_005", "start": {"x": 5.0, "y": 1.0}, "end": {"x": 9.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+        {"id": "wall_006", "start": {"x": 9.0, "y": 1.0}, "end": {"x": 9.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": ["win_002"]},
+        {"id": "wall_007", "start": {"x": 5.0, "y": 6.0}, "end": {"x": 9.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_002", "room_004"], "opening_ids": []},
+        {"id": "wall_008", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 1.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+        {"id": "wall_009", "start": {"x": 1.0, "y": 11.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_003"], "opening_ids": []},
+        {"id": "wall_010", "start": {"x": 5.0, "y": 6.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_003", "room_004"], "opening_ids": ["door_004"]},
+        {"id": "wall_011", "start": {"x": 9.0, "y": 6.0}, "end": {"x": 9.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_004"], "opening_ids": []},
+        {"id": "wall_012", "start": {"x": 5.0, "y": 11.0}, "end": {"x": 9.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_004"], "opening_ids": []}
+      ],
+      "doors": [
+        {"id": "door_001", "wall_id": "wall_001", "offset_m": 2.0, "width_m": 1.0, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_001"},
+        {"id": "door_002", "wall_id": "wall_003", "offset_m": 2.5, "width_m": 0.9, "height_m": 2.1, "swing": "right", "opens_into_room_id": "room_002"},
+        {"id": "door_003", "wall_id": "wall_004", "offset_m": 2.0, "width_m": 0.9, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_003"},
+        {"id": "door_004", "wall_id": "wall_010", "offset_m": 2.5, "width_m": 0.8, "height_m": 2.1, "swing": "right", "opens_into_room_id": "room_004"}
+      ],
+      "windows": [
+        {"id": "win_001", "wall_id": "wall_002", "offset_m": 2.5, "width_m": 1.5, "height_m": 1.2, "sill_height_m": 0.9},
+        {"id": "win_002", "wall_id": "wall_006", "offset_m": 2.5, "width_m": 1.2, "height_m": 1.2, "sill_height_m": 0.9}
+      ],
+      "stairs": [
+        {
+          "id": "stair_001",
+          "shape": "straight",
+          "position": {"x": 1.5, "y": 6.5},
+          "rotation_deg": 0,
+          "width_m": 1.2,
+          "run_m": 3.2,
+          "from_floor_id": "floor_00",
+          "to_floor_id": "floor_01",
+          "stair_room_ids": ["room_003", "room_007"],
+          "rise_m": 3.0
+        }
+      ]
+    },
+    {
+      "id": "floor_01",
+      "level": 1,
+      "elevation_m": 3.0,
+      "height_m": 3.0,
+      "rooms": [
+        {
+          "id": "room_005",
+          "type": "bedroom",
+          "name": "Master Bedroom",
+          "polygon": [
+            {"x": 1.0, "y": 1.0},
+            {"x": 5.0, "y": 1.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 1.0, "y": 6.0}
+          ],
+          "wall_ids": ["wall_101", "wall_102", "wall_103", "wall_104"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_006",
+          "type": "bedroom",
+          "name": "Guest Bedroom",
+          "polygon": [
+            {"x": 5.0, "y": 1.0},
+            {"x": 9.0, "y": 1.0},
+            {"x": 9.0, "y": 6.0},
+            {"x": 5.0, "y": 6.0}
+          ],
+          "wall_ids": ["wall_103", "wall_105", "wall_106", "wall_107"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_007",
+          "type": "staircase",
+          "name": "Upper Staircase",
+          "polygon": [
+            {"x": 1.0, "y": 6.0},
+            {"x": 5.0, "y": 6.0},
+            {"x": 5.0, "y": 11.0},
+            {"x": 1.0, "y": 11.0}
+          ],
+          "wall_ids": ["wall_104", "wall_108", "wall_109", "wall_110"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_008",
+          "type": "bathroom",
+          "name": "Upper Bathroom",
+          "polygon": [
+            {"x": 5.0, "y": 6.0},
+            {"x": 9.0, "y": 6.0},
+            {"x": 9.0, "y": 11.0},
+            {"x": 5.0, "y": 11.0}
+          ],
+          "wall_ids": ["wall_107", "wall_110", "wall_111", "wall_112"],
+          "floor_material_id": "mat_floor",
+          "wall_material_id": "mat_wall",
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        }
+      ],
+      "walls": [
+        {"id": "wall_101", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 5.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_005"], "opening_ids": ["win_101"]},
+        {"id": "wall_102", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 1.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_005"], "opening_ids": []},
+        {"id": "wall_103", "start": {"x": 5.0, "y": 1.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_005", "room_006"], "opening_ids": ["door_103"]},
+        {"id": "wall_104", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 5.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_005", "room_007"], "opening_ids": ["door_101"]},
+        {"id": "wall_105", "start": {"x": 5.0, "y": 1.0}, "end": {"x": 9.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_006"], "opening_ids": ["win_102"]},
+        {"id": "wall_106", "start": {"x": 9.0, "y": 1.0}, "end": {"x": 9.0, "y": 6.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_006"], "opening_ids": []},
+        {"id": "wall_107", "start": {"x": 5.0, "y": 6.0}, "end": {"x": 9.0, "y": 6.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_006", "room_008"], "opening_ids": []},
+        {"id": "wall_108", "start": {"x": 1.0, "y": 6.0}, "end": {"x": 1.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_007"], "opening_ids": []},
+        {"id": "wall_109", "start": {"x": 1.0, "y": 11.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_007"], "opening_ids": []},
+        {"id": "wall_110", "start": {"x": 5.0, "y": 6.0}, "end": {"x": 5.0, "y": 11.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_007", "room_008"], "opening_ids": ["door_102"]},
+        {"id": "wall_111", "start": {"x": 9.0, "y": 6.0}, "end": {"x": 9.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_008"], "opening_ids": []},
+        {"id": "wall_112", "start": {"x": 5.0, "y": 11.0}, "end": {"x": 9.0, "y": 11.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_008"], "opening_ids": []}
+      ],
+      "doors": [
+        {"id": "door_101", "wall_id": "wall_104", "offset_m": 2.0, "width_m": 0.9, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_005"},
+        {"id": "door_102", "wall_id": "wall_110", "offset_m": 2.5, "width_m": 0.8, "height_m": 2.1, "swing": "right", "opens_into_room_id": "room_008"},
+        {"id": "door_103", "wall_id": "wall_103", "offset_m": 2.5, "width_m": 0.9, "height_m": 2.1, "swing": "right", "opens_into_room_id": "room_006"}
+      ],
+      "windows": [
+        {"id": "win_101", "wall_id": "wall_101", "offset_m": 2.0, "width_m": 1.5, "height_m": 1.2, "sill_height_m": 0.9},
+        {"id": "win_102", "wall_id": "wall_105", "offset_m": 2.0, "width_m": 1.5, "height_m": 1.2, "sill_height_m": 0.9}
+      ],
+      "stairs": []
+    }
+  ]
+}

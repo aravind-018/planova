@@ -1,0 +1,85 @@
+{
+  "id": "bld_invalid_overlap",
+  "name": "Invalid Overlapping Rooms",
+  "schema_version": "0.1.0",
+  "units": "metres",
+  "plot": {
+    "width_m": 10.0,
+    "length_m": 6.0,
+    "setbacks_m": {
+      "front": 1.0,
+      "back": 1.0,
+      "left": 1.0,
+      "right": 1.0
+    }
+  },
+  "materials": [],
+  "roof": null,
+  "style": null,
+  "metadata": {
+    "fixture": true,
+    "expected_error": "overlap"
+  },
+  "floors": [
+    {
+      "id": "floor_00",
+      "level": 0,
+      "elevation_m": 0.0,
+      "height_m": 3.0,
+      "rooms": [
+        {
+          "id": "room_001",
+          "type": "living",
+          "name": "Living Room",
+          "polygon": [
+            {"x": 1.0, "y": 1.0},
+            {"x": 6.0, "y": 1.0},
+            {"x": 6.0, "y": 5.0},
+            {"x": 1.0, "y": 5.0}
+          ],
+          "wall_ids": ["wall_001", "wall_002", "wall_004", "wall_005", "wall_007", "wall_008"],
+          "floor_material_id": null,
+          "wall_material_id": null,
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        },
+        {
+          "id": "room_002",
+          "type": "bedroom",
+          "name": "Bedroom",
+          "polygon": [
+            {"x": 4.0, "y": 1.0},
+            {"x": 9.0, "y": 1.0},
+            {"x": 9.0, "y": 5.0},
+            {"x": 4.0, "y": 5.0}
+          ],
+          "wall_ids": ["wall_002", "wall_003", "wall_005", "wall_006", "wall_009", "wall_010"],
+          "floor_material_id": null,
+          "wall_material_id": null,
+          "ceiling_material_id": null,
+          "furniture": [],
+          "lights": []
+        }
+      ],
+      "walls": [
+        {"id": "wall_001", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 4.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": ["door_001"]},
+        {"id": "wall_002", "start": {"x": 4.0, "y": 1.0}, "end": {"x": 6.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001", "room_002"], "opening_ids": ["door_002"]},
+        {"id": "wall_003", "start": {"x": 6.0, "y": 1.0}, "end": {"x": 9.0, "y": 1.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+        {"id": "wall_004", "start": {"x": 1.0, "y": 5.0}, "end": {"x": 4.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": []},
+        {"id": "wall_005", "start": {"x": 4.0, "y": 5.0}, "end": {"x": 6.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001", "room_002"], "opening_ids": []},
+        {"id": "wall_006", "start": {"x": 6.0, "y": 5.0}, "end": {"x": 9.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []},
+        {"id": "wall_007", "start": {"x": 1.0, "y": 1.0}, "end": {"x": 1.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_001"], "opening_ids": []},
+        {"id": "wall_008", "start": {"x": 6.0, "y": 1.0}, "end": {"x": 6.0, "y": 5.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_001"], "opening_ids": []},
+        {"id": "wall_009", "start": {"x": 4.0, "y": 1.0}, "end": {"x": 4.0, "y": 5.0}, "thickness_m": 0.115, "kind": "interior", "room_ids": ["room_002"], "opening_ids": []},
+        {"id": "wall_010", "start": {"x": 9.0, "y": 1.0}, "end": {"x": 9.0, "y": 5.0}, "thickness_m": 0.23, "kind": "exterior", "room_ids": ["room_002"], "opening_ids": []}
+      ],
+      "doors": [
+        {"id": "door_001", "wall_id": "wall_001", "offset_m": 1.5, "width_m": 1.0, "height_m": 2.1, "swing": "left", "opens_into_room_id": "room_001"},
+        {"id": "door_002", "wall_id": "wall_002", "offset_m": 1.0, "width_m": 0.9, "height_m": 2.1, "swing": "right", "opens_into_room_id": "room_002"}
+      ],
+      "windows": [],
+      "stairs": []
+    }
+  ]
+}
