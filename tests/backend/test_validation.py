@@ -10,6 +10,14 @@ SCHEMA.md rule -> test mapping:
 - Rule 7 (every room has a door & reachable from entrance): test_rule_7_no_door_and_unreachable_room
 - Rule 8 (furniture inside room, no collision, no door blocking): test_rule_8_furniture_issues
 - Rule 9 (stairs connect valid floors, staircase rooms & footprints): test_rule_9_stair_issues
+
+Known limitations documented here (not changed by test-only follow-up):
+- ``door.opens_into_room_id`` checks membership in ``wall.room_ids`` rather than
+  verifying the door segment physically touches that room.
+- Unsplit-wall T-junction door reachability: on an unsplit multi-room wall, a
+  door spanning a T-junction corner on the same side of the wall can touch two
+  adjacent rooms parallel to their shared edge and falsely mark them connected
+  in ``check_reachability()``.
 """
 
 from __future__ import annotations
@@ -48,6 +56,7 @@ from planova.validation import (
     validate_building,
     validate_building_dict,
 )
+from planova.validation.invariants import run_building_invariants
 from planova.validation.geometry import (
     DEFAULT_DOOR_CLEARANCE_M,
     DEFAULT_EPS,
@@ -620,20 +629,72 @@ def _build_unsplit_three_room_wall_dict() -> dict[str, Any]:
     }
 
 
-def test_unsplit_three_room_wall_reachability_and_clearance_consistency() -> None:
-    """Both Building.model_validate() and validate_building() must agree on unsplit walls."""
+def test_unsplit_three_room_wall_reachability_and_opens_into_consistency() -> None:
+    """Verify 3-room unsplit-wall reachability parity and preserved opens_into_room_id behavior.
+
+    Both ``Building.model_validate()`` and ``validate_building()`` accept a
+    valid 3-room unsplit wall whose doors physically connect the intended rooms,
+    and both preserve the existing ``opens_into_room_id`` check (membership in
+    ``wall.room_ids`` rather than door-segment touch).
+
+    Note: ``furn_counter`` in ``room_003`` sits outside ``door_002``'s x-range
+    (``[2.55, 3.45]``), so this test does NOT exercise a phantom furniture-
+    clearance overlap case between disjoint rectangular rooms.
+    """
     raw = _build_unsplit_three_room_wall_dict()
     bld = Building.model_validate(raw)
     report = validate_building(bld)
     assert report.is_valid is True
     assert report.errors == []
 
-    # Furniture in room_003 placed right along wall_mid but away from door_003 must remain valid.
-    # Also document preserved opens_into_room_id behavior (wall.room_ids membership only).
+    # Preserved opens_into_room_id behavior: room_003 is on wall_mid.room_ids
+    # even though door_002's segment physically touches room_001 and room_002 only.
     raw_preserved = json.loads(json.dumps(raw))
     raw_preserved["floors"][0]["doors"][1]["opens_into_room_id"] = "room_003"
     bld_preserved = Building.model_validate(raw_preserved)
     assert validate_building(bld_preserved).is_valid is True
+
+
+def test_run_building_invariants_fail_fast_skips_warnings_and_stops_at_first_error() -> None:
+    """fail_fast=True must skip preceding warnings and stop at the first ERROR."""
+    raw = _load_fixture("two_storey_house.json")
+    raw["floors"][1]["elevation_m"] = 0.0  # Preceding warning: FLOOR_ORDER
+    raw["floors"][0]["stairs"][0]["rise_m"] = 2.5  # Warning: STAIR_RISE_MISMATCH
+    raw["floors"][0]["walls"][1]["kind"] = "interior"  # Warning: WALL_KIND_MISMATCH
+    raw["floors"][0]["rooms"][0]["lights"].append(
+        {
+            "id": "light_warn",
+            "type": "ceiling",
+            "position": {"x": 9.8, "y": 9.8},
+            "intensity": 1.0,
+            "colour": "#FFFFFF",
+        }
+    )  # Warning: LIGHT_OUTSIDE_ROOM
+
+    bld = Building.model_validate(raw)
+    # Inject multiple errors after the FLOOR_ORDER warning.
+    bld.floors[0].windows[0] = bld.floors[0].windows[0].model_copy(update={"id": "door_001"})
+    bld.floors[0].doors[0] = bld.floors[0].doors[0].model_copy(update={"offset_m": 9.0})
+
+    fast_issues = run_building_invariants(bld, fail_fast=True)
+    assert len(fast_issues) == 1
+    assert fast_issues[0].severity == Severity.ERROR
+    assert fast_issues[0].code == IssueCode.DUPLICATE_ID
+
+    full_issues = run_building_invariants(bld, fail_fast=False)
+    full_warning_codes = {i.code for i in full_issues if i.severity == Severity.WARNING}
+    full_error_codes = {i.code for i in full_issues if i.severity == Severity.ERROR}
+    assert full_warning_codes == {
+        IssueCode.FLOOR_ORDER,
+        IssueCode.STAIR_RISE_MISMATCH,
+        IssueCode.LIGHT_OUTSIDE_ROOM,
+        IssueCode.WALL_KIND_MISMATCH,
+    }
+    assert {
+        IssueCode.DUPLICATE_ID,
+        IssueCode.OPENING_OFF_WALL,
+        IssueCode.NO_ENTRANCE,
+    }.issubset(full_error_codes)
 
 
 def test_all_four_warnings_isolated_from_model_validate() -> None:
