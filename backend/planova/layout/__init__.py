@@ -18,15 +18,27 @@ from planova.layout.geometry import (
     split_rect_vertical,
     world_to_grid,
 )
+from planova.layout.walls import (
+    DEFAULT_EXT_WALL_THICKNESS_M,
+    DEFAULT_INT_WALL_THICKNESS_M,
+    WallTopologyError,
+    extract_atomic_walls,
+    normalize_segment,
+)
 
 __all__ = [
+    "DEFAULT_EXT_WALL_THICKNESS_M",
     "DEFAULT_GRID_M",
+    "DEFAULT_INT_WALL_THICKNESS_M",
     "METRES_PER_FOOT",
+    "WallTopologyError",
+    "extract_atomic_walls",
     "ft_to_m",
     "grid_to_world",
     "inset_rect",
     "m_to_ft",
     "make_rect_polygon",
+    "normalize_segment",
     "polygon_to_rect",
     "rect_area_m2",
     "rect_dimensions",
