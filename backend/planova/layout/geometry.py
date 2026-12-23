@@ -103,7 +103,11 @@ def _snap_scalar(value: float, grid_m: float) -> float:
 
 
 def snap_point(point: Point2D, grid_m: float = DEFAULT_GRID_M) -> Point2D:
-    """Snap a Point2D to the nearest grid multiple using exact Decimal ROUND_HALF_EVEN."""
+    """Snap a Point2D to the global ``(0, 0)`` grid using exact Decimal ROUND_HALF_EVEN.
+
+    For snapping relative to an arbitrary origin, use
+    ``grid_to_world(*world_to_grid(point, origin, cell_m), origin, cell_m)``.
+    """
     _require_valid_point(point)
     step = _require_positive_step(grid_m, "grid_m")
     return Point2D(
