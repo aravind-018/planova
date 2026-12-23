@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections import deque
 from typing import Any, Literal
 
@@ -10,7 +9,6 @@ from pydantic import Field, computed_field, field_validator, model_validator
 from shapely.geometry import Polygon, box
 
 from planova.schema.common import (
-    DOOR_CLEARANCE_M,
     EPS,
     HEX_COLOUR_RE,
     SCHEMA_VERSION,
@@ -21,13 +19,25 @@ from planova.schema.common import (
     Point2D,
     Rect,
     RoofType,
+    RoomType,
     RotationDeg,
     Setbacks,
     Size3D,
     StairShape,
     WallKind,
 )
-from planova.schema.common import RoomType
+from planova.validation.geometry import (
+    door_clearance_rect,
+    furniture_footprint,
+    is_axis_aligned_segment,
+    polygon_covers,
+    polygon_to_shapely,
+    polygons_overlap,
+    segment_touches_polygon_boundary,
+    signed_area,
+    stair_footprint,
+    wall_length,
+)
 
 
 def _validate_hex_colour(value: str) -> str:
@@ -35,106 +45,6 @@ def _validate_hex_colour(value: str) -> str:
     if not HEX_COLOUR_RE.match(value):
         raise ValueError(f"Colour must be a 6-digit hex string (#RRGGBB), got {value!r}.")
     return value
-
-
-def _polygon_to_shapely(points: list[Point2D]) -> Polygon:
-    """Convert a list of Point2D corners into a Shapely Polygon."""
-    return Polygon([(pt.x, pt.y) for pt in points])
-
-
-def _signed_area(points: list[Point2D]) -> float:
-    """Compute signed area via the shoelace formula (positive for CCW)."""
-    total = 0.0
-    count = len(points)
-    for i in range(count):
-        a = points[i]
-        b = points[(i + 1) % count]
-        total += a.x * b.y - b.x * a.y
-    return total * 0.5
-
-
-def _wall_length(wall: Wall) -> float:
-    """Return Euclidean length of a wall segment in metres."""
-    return math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y)
-
-
-def _segment_touches_polygon_boundary(wall: Wall, polygon: list[Point2D]) -> bool:
-    """Return True if a wall shares a positive-length collinear edge with a room."""
-    wx1, wy1 = wall.start.x, wall.start.y
-    wx2, wy2 = wall.end.x, wall.end.y
-    wall_is_horiz = abs(wy1 - wy2) <= EPS
-    w_min, w_max = (min(wx1, wx2), max(wx1, wx2)) if wall_is_horiz else (min(wy1, wy2), max(wy1, wy2))
-    w_const = wy1 if wall_is_horiz else wx1
-
-    count = len(polygon)
-    for i in range(count):
-        a = polygon[i]
-        b = polygon[(i + 1) % count]
-        edge_is_horiz = abs(a.y - b.y) <= EPS
-        if edge_is_horiz != wall_is_horiz:
-            continue
-        e_const = a.y if edge_is_horiz else a.x
-        if abs(w_const - e_const) > EPS:
-            continue
-        e_min, e_max = (min(a.x, b.x), max(a.x, b.x)) if edge_is_horiz else (min(a.y, b.y), max(a.y, b.y))
-        if min(w_max, e_max) - max(w_min, e_min) > EPS:
-            return True
-    return False
-
-
-def _furniture_footprint(item: Furniture) -> Polygon:
-    """Return the axis-aligned 2D footprint polygon of a furniture item."""
-    if item.rotation_deg in (0, 180):
-        half_w = item.size_m.width_m * 0.5
-        half_d = item.size_m.depth_m * 0.5
-    else:
-        half_w = item.size_m.depth_m * 0.5
-        half_d = item.size_m.width_m * 0.5
-    return box(
-        item.position.x - half_w,
-        item.position.y - half_d,
-        item.position.x + half_w,
-        item.position.y + half_d,
-    )
-
-
-def _stair_footprint(stair: Stair) -> Polygon:
-    """Return the axis-aligned 2D footprint polygon of a staircase."""
-    if stair.rotation_deg in (0, 180):
-        size_x, size_y = stair.width_m, stair.run_m
-    else:
-        size_x, size_y = stair.run_m, stair.width_m
-    return box(
-        stair.position.x,
-        stair.position.y,
-        stair.position.x + size_x,
-        stair.position.y + size_y,
-    )
-
-
-def _door_clearance_rect(wall: Wall, door: Door, room_poly: Polygon) -> Polygon | None:
-    """Build the rectangular clearance zone extending from a door into an adjacent room."""
-    length = _wall_length(wall)
-    ux = (wall.end.x - wall.start.x) / length
-    uy = (wall.end.y - wall.start.y) / length
-    nx, ny = -uy, ux
-
-    cx = wall.start.x + ux * door.offset_m
-    cy = wall.start.y + uy * door.offset_m
-    centroid = room_poly.centroid
-    dot = (centroid.x - cx) * nx + (centroid.y - cy) * ny
-    if abs(dot) <= EPS:
-        return None
-    sign = 1.0 if dot > 0 else -1.0
-    in_x, in_y = nx * sign, ny * sign
-
-    d1 = door.offset_m - door.width_m * 0.5
-    d2 = door.offset_m + door.width_m * 0.5
-    p1 = (wall.start.x + ux * d1, wall.start.y + uy * d1)
-    p2 = (wall.start.x + ux * d2, wall.start.y + uy * d2)
-    p3 = (p2[0] + in_x * DOOR_CLEARANCE_M, p2[1] + in_y * DOOR_CLEARANCE_M)
-    p4 = (p1[0] + in_x * DOOR_CLEARANCE_M, p1[1] + in_y * DOOR_CLEARANCE_M)
-    return Polygon([p1, p2, p3, p4])
 
 
 class Material(PlanovaModel):
@@ -216,11 +126,11 @@ class Wall(PlanovaModel):
 
     @model_validator(mode="after")
     def _validate_axis_aligned(self) -> Wall:
-        dx = abs(self.end.x - self.start.x)
-        dy = abs(self.end.y - self.start.y)
-        if dx <= EPS and dy <= EPS:
-            raise ValueError(f"Wall {self.id!r} must have positive length.")
-        if dx > EPS and dy > EPS:
+        if not is_axis_aligned_segment(self.start, self.end):
+            dx = abs(self.end.x - self.start.x)
+            dy = abs(self.end.y - self.start.y)
+            if dx <= EPS and dy <= EPS:
+                raise ValueError(f"Wall {self.id!r} must have positive length.")
             raise ValueError(f"Wall {self.id!r} must be axis-aligned.")
         return self
 
@@ -273,16 +183,14 @@ class Room(PlanovaModel):
     def _validate_ccw_rectangle(self) -> Room:
         if len(self.polygon) != 4:
             raise ValueError(f"Room {self.id!r} polygon must have exactly 4 corners.")
-        if _signed_area(self.polygon) <= EPS:
+        if signed_area(self.polygon) <= EPS:
             raise ValueError(f"Room {self.id!r} polygon must be counter-clockwise with positive area.")
         for i in range(4):
             a = self.polygon[i]
             b = self.polygon[(i + 1) % 4]
-            dx = abs(b.x - a.x)
-            dy = abs(b.y - a.y)
-            if (dx <= EPS and dy <= EPS) or (dx > EPS and dy > EPS):
+            if not is_axis_aligned_segment(a, b):
                 raise ValueError(f"Room {self.id!r} polygon must be an axis-aligned rectangle.")
-        poly = _polygon_to_shapely(self.polygon)
+        poly = polygon_to_shapely(self.polygon)
         min_x, min_y, max_x, max_y = poly.bounds
         if abs(poly.area - (max_x - min_x) * (max_y - min_y)) > EPS:
             raise ValueError(f"Room {self.id!r} polygon must form a valid rectangle.")
@@ -292,7 +200,7 @@ class Room(PlanovaModel):
     @property
     def area_m2(self) -> float:
         """Derived floor area in square metres computed from the polygon."""
-        return round(_polygon_to_shapely(self.polygon).area, 6)
+        return round(polygon_to_shapely(self.polygon).area, 6)
 
 
 class Floor(PlanovaModel):
@@ -401,15 +309,15 @@ def _check_floor_rooms_and_walls(floor: Floor, buildable: Polygon) -> dict[str, 
     room_polys: dict[str, Polygon] = {}
     rooms = floor.rooms
     for room in rooms:
-        poly = _polygon_to_shapely(room.polygon)
+        poly = polygon_to_shapely(room.polygon)
         room_polys[room.id] = poly
-        if not buildable.buffer(EPS).covers(poly):
+        if not polygon_covers(buildable, poly):
             raise ValueError(f"Room {room.id!r} on floor {floor.id!r} lies outside buildable area.")
 
     for i in range(len(rooms)):
         for j in range(i + 1, len(rooms)):
-            overlap_area = room_polys[rooms[i].id].intersection(room_polys[rooms[j].id]).area
-            if overlap_area > EPS:
+            if polygons_overlap(room_polys[rooms[i].id], room_polys[rooms[j].id]):
+                overlap_area = room_polys[rooms[i].id].intersection(room_polys[rooms[j].id]).area
                 raise ValueError(
                     f"Rooms {rooms[i].id!r} and {rooms[j].id!r} overlap on floor {floor.id!r} "
                     f"by {overlap_area:.4f} m2."
@@ -419,7 +327,9 @@ def _check_floor_rooms_and_walls(floor: Floor, buildable: Polygon) -> dict[str, 
         if len(wall.room_ids) != len(set(wall.room_ids)):
             raise ValueError(f"Wall {wall.id!r} has duplicate entries in room_ids.")
         expected_rooms = {
-            room.id for room in rooms if _segment_touches_polygon_boundary(wall, room.polygon)
+            room.id
+            for room in rooms
+            if segment_touches_polygon_boundary(wall.start, wall.end, room.polygon)
         }
         actual_rooms = set(wall.room_ids)
         if actual_rooms != expected_rooms:
@@ -432,7 +342,9 @@ def _check_floor_rooms_and_walls(floor: Floor, buildable: Polygon) -> dict[str, 
         if len(room.wall_ids) != len(set(room.wall_ids)):
             raise ValueError(f"Room {room.id!r} has duplicate entries in wall_ids.")
         expected_walls = {
-            wall.id for wall in floor.walls if _segment_touches_polygon_boundary(wall, room.polygon)
+            wall.id
+            for wall in floor.walls
+            if segment_touches_polygon_boundary(wall.start, wall.end, room.polygon)
         }
         actual_walls = set(room.wall_ids)
         if actual_walls != expected_walls:
@@ -454,7 +366,7 @@ def _check_openings(floor: Floor) -> dict[str, list[Door]]:
         wall = wall_map.get(door.wall_id)
         if wall is None:
             raise ValueError(f"Door {door.id!r} references missing wall_id {door.wall_id!r}.")
-        wall_len = _wall_length(wall)
+        wall_len = wall_length(wall.start, wall.end)
         start_m = door.offset_m - door.width_m * 0.5
         end_m = door.offset_m + door.width_m * 0.5
         if start_m < -EPS or end_m > wall_len + EPS:
@@ -482,7 +394,7 @@ def _check_openings(floor: Floor) -> dict[str, list[Door]]:
             raise ValueError(
                 f"Window {window.id!r} references missing wall_id {window.wall_id!r}."
             )
-        wall_len = _wall_length(wall)
+        wall_len = wall_length(wall.start, wall.end)
         start_m = window.offset_m - window.width_m * 0.5
         end_m = window.offset_m + window.width_m * 0.5
         if start_m < -EPS or end_m > wall_len + EPS:
@@ -527,7 +439,7 @@ def _check_furniture(
         for wall_id in room.wall_ids:
             wall = wall_map[wall_id]
             for door in doors_by_wall.get(wall_id, []):
-                rect = _door_clearance_rect(wall, door, room_poly)
+                rect = door_clearance_rect(wall.start, wall.end, door.offset_m, door.width_m, room_poly)
                 if rect is not None:
                     clearances.append((door.id, rect))
 
@@ -541,13 +453,13 @@ def _check_furniture(
                 raise ValueError(
                     f"Furniture {item.id!r} exceeds floor {floor.id!r} height."
                 )
-            fp = _furniture_footprint(item)
-            if not room_poly.buffer(EPS).covers(fp):
+            fp = furniture_footprint(item.position, item.size_m, item.rotation_deg)
+            if not polygon_covers(room_poly, fp):
                 raise ValueError(
                     f"Furniture {item.id!r} lies outside room {room.id!r}."
                 )
             for door_id, clearance in clearances:
-                if fp.intersection(clearance).area > EPS:
+                if polygons_overlap(fp, clearance):
                     raise ValueError(
                         f"Furniture {item.id!r} blocks clearance zone for door {door_id!r}."
                     )
@@ -555,7 +467,7 @@ def _check_furniture(
 
         for i in range(len(footprints)):
             for j in range(i + 1, len(footprints)):
-                if footprints[i][1].intersection(footprints[j][1]).area > EPS:
+                if polygons_overlap(footprints[i][1], footprints[j][1]):
                     raise ValueError(
                         f"Furniture {footprints[i][0]!r} collides with {footprints[j][0]!r} "
                         f"in room {room.id!r}."
@@ -595,13 +507,13 @@ def _check_stairs(building: Building, room_polys_by_floor: dict[str, dict[str, P
                 raise ValueError(
                     f"Stair {stair.id!r} stair_room_ids must both have type 'staircase'."
                 )
-            fp = _stair_footprint(stair)
-            if not room_polys_by_floor[floor.id][from_room_id].buffer(EPS).covers(fp):
+            fp = stair_footprint(stair.position, stair.width_m, stair.run_m, stair.rotation_deg)
+            if not polygon_covers(room_polys_by_floor[floor.id][from_room_id], fp):
                 raise ValueError(
                     f"Stair {stair.id!r} footprint lies outside room {from_room_id!r} "
                     f"on floor {floor.id!r}."
                 )
-            if not room_polys_by_floor[to_floor.id][to_room_id].buffer(EPS).covers(fp):
+            if not polygon_covers(room_polys_by_floor[to_floor.id][to_room_id], fp):
                 raise ValueError(
                     f"Stair {stair.id!r} footprint lies outside room {to_room_id!r} "
                     f"on floor {to_floor.id!r}."
