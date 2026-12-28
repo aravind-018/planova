@@ -26,6 +26,14 @@ from planova.layout.openings import (
     place_door_on_wall,
     place_window_on_wall,
 )
+from planova.layout.stairs import (
+    DEFAULT_STAIR_MARGIN_M,
+    attach_stair_to_floor,
+    place_stair_between_floors,
+    stair_anchor_bounds,
+    stair_footprint_rect,
+    validate_stair_placement,
+)
 from planova.layout.walls import (
     DEFAULT_EXT_WALL_THICKNESS_M,
     DEFAULT_INT_WALL_THICKNESS_M,
@@ -40,9 +48,11 @@ __all__ = [
     "DEFAULT_GRID_M",
     "DEFAULT_INT_WALL_THICKNESS_M",
     "DEFAULT_OPENING_GAP_M",
+    "DEFAULT_STAIR_MARGIN_M",
     "METRES_PER_FOOT",
     "WallTopologyError",
     "attach_opening_to_wall",
+    "attach_stair_to_floor",
     "available_wall_intervals",
     "extract_atomic_walls",
     "ft_to_m",
@@ -52,6 +62,7 @@ __all__ = [
     "make_rect_polygon",
     "normalize_segment",
     "place_door_on_wall",
+    "place_stair_between_floors",
     "place_window_on_wall",
     "polygon_to_rect",
     "rect_area_m2",
@@ -61,5 +72,8 @@ __all__ = [
     "snap_point",
     "split_rect_horizontal",
     "split_rect_vertical",
+    "stair_anchor_bounds",
+    "stair_footprint_rect",
+    "validate_stair_placement",
     "world_to_grid",
 ]
