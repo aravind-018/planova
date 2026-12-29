@@ -154,3 +154,63 @@ This file is the permanent, append-only chronological record of Planova's develo
   - No OR-Tools CP-SAT solver, GNN integration, FastAPI endpoints, or frontend editor yet.
 - **Next recommended development step:**
   - Review and merge `feat/layout-multifloor` into `main` (`--no-ff`) and push `main` once approved; then proceed to **Step 3B — End-to-End Requirements-to-Building Pipeline & Mock LLM / API Layer** (or optional CP-SAT layout solver backend behind the same `LayoutConstraintSet` interface).
+
+
+---
+
+## 2026-12-29 — Step 3B: End-to-End Requirements-to-Building Generation Pipeline
+
+- **Date:** 2026-12-29
+- **Development phase and task:** Step 3B — End-to-End Requirements-to-Building Generation Pipeline & Mock Requirement Interpreter (plus push and `--no-ff` merge of `feat/layout-multifloor` into local `main`).
+- **Objective:**
+  - Push `feat/layout-multifloor` (`93fe3129`), merge into local `main` via `--no-ff` (without pushing `main`), verify tests/imports/diff-check on `main`, and branch `feat/requirements-pipeline`.
+  - Implement a pluggable mock requirement interpreter (`planova.llm`) strictly separated from geometry generation, ready for future Gemini/Ollama API integration.
+  - Implement a unified staged requirements-to-building pipeline (`planova.layout.pipeline`) coordinating existing single-floor placement, multi-floor orchestration, wall/opening extraction, and full `validate_building()` validation.
+- **Git preparation completed:**
+  - Pushed `feat/layout-multifloor` (`93fe31295259f9923620b3011ed392365a369e16`) to `origin/feat/layout-multifloor` (no force-push).
+  - Merged `feat/layout-multifloor` into local `main` (`--no-ff`, merge commit `b045fbdac44ea04b0660f2ca88f356d1d21fd19b`); verified 215 backend tests, imports, and `git diff --check` on `main`.
+  - Branched `feat/requirements-pipeline` from local `main` (`b045fbd`). Local `main` remains unpushed pending explicit approval.
+- **Architecture and design decisions:**
+  - Preserved frozen `planova.schema` and `planova.validation` untouched; added zero new dependencies.
+  - Created `backend/planova/llm/` with a `@runtime_checkable` `RequirementInterpreter` protocol and deterministic `MockRequirementInterpreter` returning `planova.schema.requirements.Requirements` only — never geometric coordinates, polygons, walls, or doors. Missing plot dimensions or room requests return `follow_up_questions` instead of guessing.
+  - Created `backend/planova/layout/pipeline.py` reusing `expand_requirements_to_room_specs()`, `place_single_floor_rooms()`, `generate_multifloor_building()`, `extract_atomic_walls()`, `_compute_floor_footprint()`, `_populate_floor_openings()`, and `validate_building()`.
+  - **Circular import prevented:** `planova.llm.interpreter` imports `ft_to_m` from `planova.layout.geometry`; moving `MockRequirementInterpreter` import in `planova.layout.pipeline` inside `generate_building_from_text()` (`TYPE_CHECKING` at module level) keeps import order completely acyclic whether importing `planova.llm` or `planova.layout` first.
+  - **JSON round-trip compatibility:** Added a `before` model validator on `PipelineResult` stripping `ValidationReport`'s computed fields (`is_valid`, `errors`, `warnings`) so `PipelineResult.model_validate_json()` succeeds without modifying frozen `validation/models.py`.
+- **Files created, modified or deleted:**
+  - Created: `backend/planova/llm/__init__.py`
+  - Created: `backend/planova/llm/interpreter.py`
+  - Created: `backend/planova/layout/pipeline.py`
+  - Created: `tests/backend/test_requirements_pipeline.py`
+  - Modified: `backend/planova/layout/__init__.py` (re-exports only)
+  - Modified: `till_now.md` (appended this entry; all prior entries preserved verbatim)
+  - Deleted: none
+- **Features and interfaces implemented:**
+  - `planova.llm`: `InterpretationResult`, `RequirementInterpreter`, `MockRequirementInterpreter`.
+  - `planova.layout.pipeline`: `PIPELINE_VERSION`, `PipelineFailureReason` (11 codes), `SeparationPreference`, `PipelineOptions`, `GenerationMetadata`, `PipelineResult`, `generate_building_from_requirements()`, `generate_building_from_text()`.
+- **Important algorithms and pipeline stages:**
+  - **Stage A (Input processing):** Accepts `Requirements` + optional `PipelineOptions` (setbacks, floor height, stair sizing/shape, `SeparationPreference`, grid step, candidate cap).
+  - **Stage B (Normalization):** Validates mandatory plot dimensions, setbacks/buildable area, non-empty rooms, finite preferred areas, and floor assignment bounds (`0 <= floor < floors`). Deterministically distributes unassigned rooms (public/service rooms to floor 0, private rooms to upper floor when multi-floor) and auto-adds staircase rooms if missing on multi-floor requests (emitting explicit warnings).
+  - **Stage C (Constraint generation):** Expands specs via `expand_requirements_to_room_specs()`, builds per-floor `LayoutConstraintSet`, `FloorPlanRequest`, and consecutive `StairConnectionSpec`s.
+  - **Stage D (Layout generation):** Calls `place_single_floor_rooms()` directly for single-floor requests (`floors == 1`) and `generate_multifloor_building()` for multi-floor requests (`floors > 1`).
+  - **Stage E (Validation):** Runs `validate_building()` on every assembled `Building`; never returns `success=True` for an invalid building.
+  - **Stage F (Result):** Returns JSON-serializable `PipelineResult` with `building`, `floor_layouts`, `validation_report`, `failure_reasons`, `errors`, `warnings`, `follow_up_questions`, and `metadata`.
+- **Corrections noted during verification:**
+  - First test/import run caught (1) a circular import when importing `planova.llm` before `planova.layout` and (2) `ValidationReport`'s computed fields failing `extra="forbid"` during `PipelineResult.model_validate_json()`. Both were fixed cleanly in `pipeline.py` (lazy runtime interpreter import + `before` validator stripping derived `validation_report` fields).
+- **Tests added:**
+  - `tests/backend/test_requirements_pipeline.py` (11 tests): mock interpreter protocol & feet-to-metres parsing with adjacency, follow-up questions on empty/missing-plot/missing-rooms prompts, valid single-floor generation with full `PipelineResult` JSON round-trip, valid multi-floor generation with auto-added stairs & zero validation errors, end-to-end text-to-building generation, incomplete text follow-ups, custom interpreter injection, missing plot / empty rooms / invalid floor assignment failures, infeasible layout & contradictory hard adjacency/separation failures, deterministic repeated generation, invalid setbacks & invalid `eps` handling.
+- **Full test-suite results:**
+  - `pytest -p no:cacheprovider -q`: **226 passed in 2.47s** (exit code `0`) — 215 existing + 11 new tests.
+- **Import and diff-check results:**
+  - Fresh-process imports: all 14 OK (`planova.llm`, `planova.llm.interpreter`, `planova.layout`, `geometry`, `walls`, `openings`, `stairs`, `models`, `constraints`, `placement`, `multifloor`, `pipeline`, `planova.schema`, `planova.validation`).
+  - `git diff --check`: exit code `0`.
+- **Git branch and commit information:**
+  - Branch: `feat/requirements-pipeline` (branched from local `main` `b045fbd`).
+  - Local commit created with implementation, tests, and `till_now.md` update (`feat: implement end-to-end requirements generation pipeline`). Not pushed, not merged into `main`.
+  - Local `main` (`b045fbd`) remains ahead of `origin/main` (`c27bb5d`) and unpushed pending explicit approval.
+- **Known limitations and unresolved issues:**
+  - `MockRequirementInterpreter` is regex-based and covers common phrasing only; real Gemini/Ollama API integration is planned for a later step.
+  - Multi-floor room distribution heuristic assigns rooms deterministically without optimizing thermal/plumbing/structural stacking (other than staircase rooms).
+  - Auto-added staircase rooms use default sizing (`1.2 x 3.0 m` straight envelope); these are generation defaults, not building-code standards.
+  - No FastAPI HTTP endpoints, SQLite persistence, OR-Tools CP-SAT backend, GNN scorer, or frontend UI yet.
+- **Next recommended development step:**
+  - Review and merge `feat/requirements-pipeline` into `main` (`--no-ff`) and push `main` once approved; then proceed to **Step 4 — FastAPI Backend API & Storage Layer** (exposing `/generate`, `/validate`, project save/load endpoints over the existing pipeline) or real Gemini/Ollama interpreter integration.
