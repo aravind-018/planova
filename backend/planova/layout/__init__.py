@@ -57,6 +57,12 @@ from planova.layout.openings import (
     place_door_on_wall,
     place_window_on_wall,
 )
+from planova.layout.placement import (
+    DEFAULT_MAX_CANDIDATES,
+    PlacementFailureReason,
+    PlacementResult,
+    place_single_floor_rooms,
+)
 from planova.layout.stairs import (
     DEFAULT_STAIR_MARGIN_M,
     attach_stair_to_floor,
@@ -78,6 +84,7 @@ __all__ = [
     "DEFAULT_EXT_WALL_THICKNESS_M",
     "DEFAULT_GRID_M",
     "DEFAULT_INT_WALL_THICKNESS_M",
+    "DEFAULT_MAX_CANDIDATES",
     "DEFAULT_OPENING_GAP_M",
     "DEFAULT_ROOM_PROFILES",
     "DEFAULT_STAIR_MARGIN_M",
@@ -98,6 +105,8 @@ __all__ = [
     "LayoutConstraintSet",
     "LayoutEvaluation",
     "PlacedRoom",
+    "PlacementFailureReason",
+    "PlacementResult",
     "RoomDefaults",
     "RoomSpec",
     "RoomZone",
@@ -120,6 +129,7 @@ __all__ = [
     "make_rect_polygon",
     "normalize_segment",
     "place_door_on_wall",
+    "place_single_floor_rooms",
     "place_stair_between_floors",
     "place_window_on_wall",
     "polygon_to_rect",
