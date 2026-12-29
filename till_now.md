@@ -94,3 +94,63 @@ This file is the permanent, append-only chronological record of Planova's develo
   - No ML/GNN or OR-Tools CP-SAT solver is implemented yet.
 - **Next recommended development step:**
   - Review and merge `feat/layout-room-models` into `main` (`--no-ff`), then review and merge `feat/layout-room-placement` into `main` (`--no-ff`), then begin **Step 3A-2c — Multi-Floor Layout Orchestration & Staircase Room Alignment** (plus optional CP-SAT alternative solver once `ortools` dependency approval is requested).
+
+
+---
+
+## 2026-12-29 — Step 3A-2c: Multi-Floor Layout Orchestration and Staircase Alignment
+
+- **Date:** 2026-12-29
+- **Development phase and task:** Step 3A-2c — Multi-Floor Layout Orchestration and Staircase Alignment (plus push of `feat/layout-room-placement` and `--no-ff` merges of Steps 3A-2a and 3A-2b into local `main`).
+- **Objective:**
+  - Integrate `feat/layout-room-models` (`1897dbc4`) and `feat/layout-room-placement` (`9deeafea`) into local `main` in required order without pushing `main`.
+  - Build a deterministic multi-floor orchestration pipeline that coordinates floor layout generation, vertical staircase core alignment, stair placement/validation, atomic wall extraction, door/window placement, `Building` assembly, and full `validate_building()` checking.
+- **Git preparation completed:**
+  - Pushed `feat/layout-room-placement` (`9deeafeaed5440c624ff43a39ac2abdcca62d66b`) to `origin/feat/layout-room-placement` (no force-push).
+  - Merged `feat/layout-room-models` into local `main` (`--no-ff`, merge commit `460bf38`).
+  - Merged `feat/layout-room-placement` into local `main` (`--no-ff`, merge commit `7ffc514`).
+  - Branched `feat/layout-multifloor` from local `main` (`7ffc514`). Local `main` remains unpushed pending explicit approval.
+- **Architecture and design decisions:**
+  - Preserved frozen `planova.schema` and `planova.validation` unchanged; added zero new dependencies.
+  - Added `backend/planova/layout/multifloor.py` reusing `place_single_floor_rooms()`, `place_stair_between_floors()`, `validate_stair_placement()`, `attach_stair_to_floor()`, `extract_atomic_walls()`, `place_door_on_wall()`, `place_window_on_wall()`, `attach_opening_to_wall()`, `door_clearance_rect()`, and `validate_building()`.
+  - **Staircase core alignment:** Groups connected `(level, room_id)` stair specs into chains (union-find), computes a shared `(core_w, core_h)` inside the common boundary of all chain levels, and tests deterministic edge/corner reservations (`west`, `east`, `south`, `north`, `west_full`, `east_full`) so remaining rooms are placed via `place_single_floor_rooms()` without relaxing hard constraints.
+  - Pre-placed `existing_layout` floors are never silently moved; misaligned staircase rooms fail explicitly with `STAIR_ALIGNMENT_FAILED`.
+  - **Floor footprint handling:** Uses `boundary` when rooms tightly fill the boundary, or `shapely.ops.unary_union` when valid single polygon with residual pockets.
+  - **Opening orchestration:** Places one exterior entrance door on floor 0 (preferring `living`/`hall`/`dining`), then places interior doors along a deterministic BFS spanning tree rooted at the entrance (floor 0) or staircase room (upper floors) for guaranteed reachability. Tracks `door_clearance_ok` against stair footprints. Places optional centered exterior windows on daylight rooms (`living`, `bedroom`, `kitchen`, `study`, `dining`).
+- **Files created, modified or deleted:**
+  - Created: `backend/planova/layout/multifloor.py`
+  - Created: `tests/backend/test_layout_multifloor.py`
+  - Modified: `backend/planova/layout/__init__.py` (re-exports only)
+  - Modified: `till_now.md` (appended this entry; all prior entries preserved verbatim)
+  - Deleted: none
+- **Features and interfaces implemented:**
+  - `MultiFloorFailureReason` (12 machine-readable failure codes)
+  - `FloorPlanRequest`, `StairConnectionSpec`, `MultiFloorBuildingRequest`
+  - `StairAlignmentInfo`, `MultiFloorResult`
+  - `generate_multifloor_building(request, *, eps=DEFAULT_EPS) -> MultiFloorResult`
+- **Important algorithms and their behaviour:**
+  - **Chain grouping:** Union-find links consecutive staircase rooms (e.g., `st_0 -> st_1 -> st_2` on a 3-storey building) into one aligned vertical core.
+  - **Two-pass strip allocation:** Supports both full-strip core reservation and corner-core + pocket-room filling so staircase rooms obey `max_length`/`max_aspect_ratio` while keeping rectangular footprints.
+  - **Stair placement:** Stored once on `from_floor.stairs`; `rise_m = to_elev - from_elev` strictly enforced with zero `STAIR_RISE_MISMATCH` warnings.
+  - **Bug fixed during test run:** `_next_id()` inside `_populate_floor_openings()` originally inserted candidate opening IDs into `reserved_ids` *before* calling `place_door_on_wall()`/`place_window_on_wall()`, causing self-collision `ValueError`s. Fixed to register IDs only after successful placement. Also removed an unused placeholder block (`buildable_poly`) in `_validate_request_basics()`.
+- **Constraints and invariants:**
+  - Enforces ascending unique floor levels starting at `0`, strictly increasing elevations, global entity ID uniqueness, floor boundaries inside `plot.buildable_area`, staircase room types and alignment, consecutive stair connections (when `require_consecutive_stairs=True`), hard floor constraints, and full `Building` + `validate_building()` validity.
+- **Tests added:**
+  - `tests/backend/test_layout_multifloor.py` (7 comprehensive tests): 2-floor generated building with full validation & JSON round-trip, 3-floor generated building with varied elevations (`0.0 -> 3.2 -> 6.1`) & 3-level aligned core, missing stair / empty floors / non-increasing elevations / invalid floor order, duplicate room IDs across floors & floor boundary violation, non-staircase room stair reference & misaligned pre-placed staircase rooms, full orchestration of `two_storey_house.json` room layouts (`0 errors, 0 warnings`), and deterministic repeated generation.
+- **Full test-suite results:**
+  - `pytest -p no:cacheprovider -q`: **215 passed in 1.72s** (exit code `0`) — 208 existing + 7 new multi-floor tests.
+- **Import and diff-check results:**
+  - Fresh-process imports: all 11 OK (`planova.layout`, `geometry`, `walls`, `openings`, `stairs`, `models`, `constraints`, `placement`, `multifloor`, `schema`, `validation`).
+  - `git diff --check`: exit code `0`.
+- **Git branch and commit information:**
+  - Branch: `feat/layout-multifloor` (branched from local `main` `7ffc514`).
+  - Local commit created with implementation, tests, and `till_now.md` update (`feat: implement multi-floor layout orchestration`). Not pushed, not merged into `main`.
+  - Local `main` (`7ffc514`) remains ahead of `origin/main` (`c27bb5d`) and unpushed pending explicit approval.
+- **Known limitations and unresolved issues:**
+  - Auto-reservation currently supports one vertical staircase chain per generated building (multiple independent chains require `existing_layout` floors).
+  - Door-clearance conflict against stair footprints is reported (`StairAlignmentInfo.door_clearance_ok`) rather than re-routing the door or shifting the stair.
+  - `StairShape.L_SHAPED` remains envelope-only; U-shaped stairs remain unsupported.
+  - Single-floor pocket/strip strategy uses greedy room selection for the pocket sub-rect, which may not find solutions for tightly coupled multi-room cross-strip adjacencies.
+  - No OR-Tools CP-SAT solver, GNN integration, FastAPI endpoints, or frontend editor yet.
+- **Next recommended development step:**
+  - Review and merge `feat/layout-multifloor` into `main` (`--no-ff`) and push `main` once approved; then proceed to **Step 3B — End-to-End Requirements-to-Building Pipeline & Mock LLM / API Layer** (or optional CP-SAT layout solver backend behind the same `LayoutConstraintSet` interface).
